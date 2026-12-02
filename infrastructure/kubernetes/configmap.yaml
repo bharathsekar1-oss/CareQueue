@@ -1,0 +1,24 @@
+---
+# ConfigMap: non-secret environment configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carequeue-config
+  namespace: carequeue
+  labels:
+    app.kubernetes.io/part-of: carequeue
+data:
+  ENVIRONMENT:        "production"
+  LOG_LEVEL:          "INFO"
+  DATABASE_POOL_SIZE: "10"
+  DATABASE_MAX_OVERFLOW: "20"
+  REDIS_MAX_CONNECTIONS: "50"
+  TOKEN_ALGORITHM:    "HS256"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+  REFRESH_TOKEN_EXPIRE_DAYS: "7"
+  SMS_ENABLED:        "false"
+  EMAIL_PROVIDER:     "mock"
+  OVERPASS_API_URL:   "https://overpass-api.de/api/interpreter"
+  NOMINATIM_BASE_URL: "https://nominatim.openstreetmap.org"
+  OSRM_BASE_URL:      "https://router.project-osrm.org"
+  CORS_ORIGINS:       "https://carequeue.example.com"

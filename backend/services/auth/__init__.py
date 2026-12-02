@@ -1,0 +1,1 @@
+"""CareQueue Auth Service."""

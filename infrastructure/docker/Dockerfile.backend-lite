@@ -1,0 +1,43 @@
+# ============================================================
+# CareQueue – Lightweight single-process gateway Dockerfile
+# Runs app_gateway_lite:app — all services in one ASGI process
+# Ideal for free-tier VM / local dev without Compose overhead
+# ============================================================
+
+FROM python:3.13-slim AS deps
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential libpq-dev libffi-dev libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --prefix=/install -r requirements.txt
+
+# ── Runtime ──────────────────────────────────────────────────
+FROM python:3.13-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
+
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1001 appgroup \
+    && useradd --uid 1001 --gid appgroup --no-create-home --shell /sbin/nologin appuser
+
+COPY --from=deps /install /usr/local
+
+WORKDIR /app
+COPY --chown=appuser:appgroup . .
+
+USER appuser
+EXPOSE 8000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fs http://localhost:8000/health || exit 1
+
+CMD ["uvicorn", "app_gateway_lite:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--log-level", "info"]

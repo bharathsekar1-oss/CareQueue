@@ -1,0 +1,9 @@
+---
+# Namespace for all CareQueue workloads
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: carequeue
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: carequeue

@@ -1,0 +1,9 @@
+{
+  "name": "CareQueue Chennai",
+  "short_name": "CareQueue",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F2EFEA",
+  "theme_color": "#2E3440",
+  "description": "Real-time hospital queue tracking and waiting-time estimates in Chennai."
+}

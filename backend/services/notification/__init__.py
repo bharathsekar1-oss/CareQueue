@@ -1,0 +1,1 @@
+"""CareQueue Notification Service."""

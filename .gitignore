@@ -1,0 +1,49 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+playwright-report/
+test-results/
+
+# ML artifacts (generated locally or in CI; keep sample/baseline metadata if tracked)
+*.pkl
+ml/datasets/raw_overpass_*.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Additional local secrets and generated files
+.env.*
+!.env.example
+secrets/
+*.log
+
+
+
+# Local databases and build artifacts
+*.db
+*.sqlite
+*.sqlite3
+*.tsbuildinfo

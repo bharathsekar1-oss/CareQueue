@@ -1,0 +1,26 @@
+# Region configuration for CareQueue (Chennai-first launch)
+# Values are approximate Greater Chennai + near suburbs; verify on map before production import.
+region_id: chennai
+display_name: Chennai
+display_name_ta: சென்னை
+bbox:
+  south: 12.80
+  west: 80.00
+  north: 13.30
+  east: 80.36
+admin_area_name: "Greater Chennai Corporation"
+default_center:
+  lat: 13.0827
+  lon: 80.2707
+default_zoom: 12
+max_search_radius_km: 25
+languages:
+  - en
+  - ta
+emergency_numbers:
+  - "108"
+  - "112"
+etl:
+  schedule_cron: "0 2 * * 0"  # Weekly Sunday 02:00 UTC
+  overpass_timeout_seconds: 120
+  consecutive_misses_before_hide: 3

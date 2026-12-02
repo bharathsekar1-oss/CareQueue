@@ -1,0 +1,168 @@
+# ===========================================================
+# CareQueue Helm Chart – Default Values
+# Override with: helm upgrade --install carequeue ./infrastructure/helm/carequeue -f values.prod.yaml
+# ===========================================================
+
+global:
+  namespace: carequeue
+  imageRegistry: ghcr.io/your-org
+  imageTag: latest
+  imagePullPolicy: Always
+
+# ── Database ─────────────────────────────────────────────────
+postgres:
+  enabled: true
+  image: postgis/postgis:16-3.4-alpine
+  database: carequeue
+  storage: 20Gi
+  storageClass: standard
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "1", memory: 2Gi }
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  maxmemory: 256mb
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+# ── Backend Services ─────────────────────────────────────────
+# Each service: enabled, replicaCount, resources, hpa
+
+authService:
+  enabled: true
+  replicaCount: 2
+  port: 8001
+  image: carequeue-auth
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  hpa:
+    minReplicas: 2
+    maxReplicas: 6
+    cpuUtilization: 70
+
+patientService:
+  enabled: true
+  replicaCount: 2
+  port: 8002
+  image: carequeue-patient
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  hpa:
+    minReplicas: 2
+    maxReplicas: 6
+    cpuUtilization: 70
+
+queueService:
+  enabled: true
+  replicaCount: 3
+  port: 8003
+  image: carequeue-queue
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  hpa:
+    minReplicas: 3
+    maxReplicas: 10
+    cpuUtilization: 65
+
+doctorService:
+  enabled: true
+  replicaCount: 2
+  port: 8004
+  image: carequeue-doctor
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  hpa:
+    minReplicas: 2
+    maxReplicas: 5
+    cpuUtilization: 70
+
+predictionService:
+  enabled: true
+  replicaCount: 2
+  port: 8005
+  image: carequeue-prediction
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+  hpa:
+    minReplicas: 2
+    maxReplicas: 4
+    cpuUtilization: 75
+
+notificationService:
+  enabled: true
+  replicaCount: 2
+  port: 8006
+  image: carequeue-notification
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 300m, memory: 512Mi }
+  hpa:
+    minReplicas: 2
+    maxReplicas: 4
+    cpuUtilization: 70
+
+analyticsService:
+  enabled: true
+  replicaCount: 1
+  port: 8007
+  image: carequeue-analytics
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  hpa:
+    minReplicas: 1
+    maxReplicas: 3
+    cpuUtilization: 70
+
+# ── Frontend ─────────────────────────────────────────────────
+frontend:
+  enabled: true
+  replicaCount: 2
+  image: carequeue-frontend
+  port: 80
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+# ── API Gateway (Kong) ────────────────────────────────────────
+kong:
+  enabled: true
+  image: kong:3.7-ubuntu
+  replicaCount: 2
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+# ── Ingress ───────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  host: carequeue.example.com
+  tls:
+    enabled: true
+    secretName: carequeue-tls
+    certManagerIssuer: letsencrypt-prod
+
+# ── Monitoring ────────────────────────────────────────────────
+monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+    adminPassword: changeme   # Override via --set or external secret
+
+# ── Secrets (provided via external secret or --set) ───────────
+secrets:
+  databaseUrl: ""         # Set via CI or external secret manager
+  redisUrl: ""
+  secretKey: ""
+  superAdminEmail: ""
+  superAdminPassword: ""

@@ -1,0 +1,402 @@
+
+# ===========================================================
+# CareQueue – Docker Compose (Full Stack)
+# docker compose up --build
+# ===========================================================
+# Requires: .env file (copy .env.example and fill in secrets)
+# ===========================================================
+
+x-backend-common: &backend-common
+  build:
+    context: ./backend
+    dockerfile: ../infrastructure/docker/Dockerfile.backend
+  env_file: .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  networks: [carequeue-net]
+  security_opt: [no-new-privileges:true]
+  read_only: false
+
+services:
+  # ── Infrastructure ────────────────────────────────────────
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: carequeue-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-carequeue}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      POSTGRES_DB: ${POSTGRES_DB:-carequeue}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks: [carequeue-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carequeue} -d ${POSTGRES_DB:-carequeue}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: carequeue-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    networks: [carequeue-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Database Migrations ────────────────────────────────────
+
+  migrate:
+    <<: *backend-common
+    container_name: carequeue-migrate
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+    command: ["sh", "-c", "alembic upgrade head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ── Backend Services ──────────────────────────────────────
+
+  auth-service:
+    <<: *backend-common
+    container_name: carequeue-auth
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: auth
+        PORT: "8001"
+    environment:
+      SERVICE: auth
+      PORT: "8001"
+    ports:
+      - "8001:8001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  patient-service:
+    <<: *backend-common
+    container_name: carequeue-patient
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: patient
+        PORT: "8002"
+    environment:
+      SERVICE: patient
+      PORT: "8002"
+    ports:
+      - "8002:8002"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  queue-service:
+    <<: *backend-common
+    container_name: carequeue-queue
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: queue
+        PORT: "8003"
+    environment:
+      SERVICE: queue
+      PORT: "8003"
+    ports:
+      - "8003:8003"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  doctor-service:
+    <<: *backend-common
+    container_name: carequeue-doctor
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: doctor
+        PORT: "8004"
+    environment:
+      SERVICE: doctor
+      PORT: "8004"
+    ports:
+      - "8004:8004"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8004/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  prediction-service:
+    <<: *backend-common
+    container_name: carequeue-prediction
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: prediction
+        PORT: "8005"
+    environment:
+      SERVICE: prediction
+      PORT: "8005"
+    volumes:
+      - ./ml/models:/app/ml/models:ro
+    ports:
+      - "8005:8005"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8005/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  notification-service:
+    <<: *backend-common
+    container_name: carequeue-notification
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: notification
+        PORT: "8006"
+    environment:
+      SERVICE: notification
+      PORT: "8006"
+    ports:
+      - "8006:8006"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8006/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  analytics-service:
+    <<: *backend-common
+    container_name: carequeue-analytics
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        SERVICE: analytics
+        PORT: "8007"
+    environment:
+      SERVICE: analytics
+      PORT: "8007"
+    ports:
+      - "8007:8007"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8007/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ── Frontend ──────────────────────────────────────────────
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/Dockerfile.frontend
+    container_name: carequeue-frontend
+    restart: unless-stopped
+    networks: [carequeue-net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── API Gateway ───────────────────────────────────────────
+
+  kong:
+    image: kong:3.7-ubuntu
+    container_name: carequeue-kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      KONG_ADMIN_LISTEN: "127.0.0.1:8444"
+      KONG_LOG_LEVEL: notice
+      KONG_PLUGINS: bundled
+      KONG_NGINX_PROXY_PROXY_READ_TIMEOUT: "120s"
+    volumes:
+      - ./infrastructure/kong/kong.yml:/etc/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+    networks: [carequeue-net]
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      patient-service:
+        condition: service_healthy
+      queue-service:
+        condition: service_healthy
+      doctor-service:
+        condition: service_healthy
+      prediction-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+
+  # ── Reverse Proxy ─────────────────────────────────────────
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: carequeue-nginx
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/nginx/nginx.dev.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+    networks: [carequeue-net]
+    depends_on:
+      - frontend
+      - kong
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Monitoring ────────────────────────────────────────────
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: carequeue-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    ports:
+      - "9090:9090"
+    networks: [carequeue-net]
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    container_name: carequeue-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infrastructure/monitoring/grafana-dashboard-carequeue.json:/etc/grafana/provisioning/dashboards/carequeue.json:ro
+      - ./infrastructure/monitoring/grafana-provisioning.yml:/etc/grafana/provisioning/dashboards/all.yml:ro
+      - ./infrastructure/monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+    ports:
+      - "3000:3000"
+    networks: [carequeue-net]
+    depends_on:
+      - prometheus
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.102.0
+    container_name: carequeue-otel
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/monitoring/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    networks: [carequeue-net]
+
+# ── Networks & Volumes ────────────────────────────────────────
+
+networks:
+  carequeue-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:

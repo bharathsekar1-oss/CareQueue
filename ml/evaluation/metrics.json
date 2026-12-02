@@ -1,0 +1,34 @@
+{
+  "selected_model": "GradientBoostingRegressor",
+  "feature_columns": [
+    "patients_ahead",
+    "available_doctors",
+    "avg_consultation_minutes",
+    "historical_avg_minutes",
+    "emergency_ahead",
+    "department_workload_ratio",
+    "hour_of_day",
+    "doctors_on_break"
+  ],
+  "evaluations": {
+    "LinearRegression": {
+      "mae": 13.297,
+      "rmse": 18.461,
+      "r2": 0.941,
+      "residual_std": 18.448
+    },
+    "RandomForestRegressor": {
+      "mae": 5.973,
+      "rmse": 8.16,
+      "r2": 0.9885,
+      "residual_std": 8.159
+    },
+    "GradientBoostingRegressor": {
+      "mae": 4.229,
+      "rmse": 6.084,
+      "r2": 0.9936,
+      "residual_std": 6.083
+    }
+  },
+  "dataset_rows": 3500
+}

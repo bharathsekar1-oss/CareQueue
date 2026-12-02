@@ -1,0 +1,60 @@
+---
+# NGINX Ingress Controller configuration
+# Requires: ingress-nginx controller installed in cluster
+#   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.10.1/deploy/static/provider/cloud/deploy.yaml
+#   OR: for local Minikube: minikube addons enable ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: carequeue-ingress
+  namespace: carequeue
+  labels:
+    app.kubernetes.io/part-of: carequeue
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target:          /
+    nginx.ingress.kubernetes.io/proxy-read-timeout:      "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout:      "3600"
+    # WebSocket support (required for /api/v1/ws/*)
+    nginx.ingress.kubernetes.io/proxy-http-version:      "1.1"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "upgrade";
+    nginx.ingress.kubernetes.io/use-regex:               "true"
+    # Rate limiting at Ingress level (coarse; fine-grained in Kong)
+    nginx.ingress.kubernetes.io/limit-rps:               "50"
+    # TLS: cert-manager auto-provisions Let's Encrypt
+    cert-manager.io/cluster-issuer:                      "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - carequeue.example.com
+      secretName: carequeue-tls
+  rules:
+    - host: carequeue.example.com
+      http:
+        paths:
+          # API WebSocket path (must come before /api/)
+          - path: /api/v1/ws/
+            pathType: Prefix
+            backend:
+              service:
+                name: queue-service
+                port:
+                  number: 8003
+          # API traffic → Kong
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: kong
+                port:
+                  number: 8000
+          # Frontend SPA
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

@@ -1,0 +1,56 @@
+# Lite values – single-node Minikube / free-tier VM
+# helm upgrade --install carequeue ./infrastructure/helm/carequeue -f values.lite.yaml
+
+global:
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+
+# Use embedded gateway (backend-lite) instead of separate services
+authService:
+  enabled: false
+patientService:
+  enabled: false
+queueService:
+  enabled: false
+doctorService:
+  enabled: false
+predictionService:
+  enabled: false
+notificationService:
+  enabled: false
+analyticsService:
+  enabled: false
+
+# Single-process gateway pod
+backendLite:
+  enabled: true
+  replicaCount: 1
+  port: 8000
+  image: carequeue-backend-lite
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { cpu: "1", memory: 1Gi }
+
+postgres:
+  storage: 5Gi
+  storageClass: standard
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+
+redis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 256Mi }
+
+frontend:
+  replicaCount: 1
+
+kong:
+  replicaCount: 1
+
+monitoring:
+  prometheus:
+    enabled: false
+  grafana:
+    enabled: false

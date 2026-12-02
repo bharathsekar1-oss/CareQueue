@@ -1,0 +1,77 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    app: carequeue
+    environment: production
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []  # Add Alertmanager target when configured
+
+rule_files: []
+
+scrape_configs:
+  # ── CareQueue Backend Services ────────────────────────────
+  - job_name: "carequeue-auth"
+    static_configs:
+      - targets: ["auth-service:8001"]
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  - job_name: "carequeue-patient"
+    static_configs:
+      - targets: ["patient-service:8002"]
+    metrics_path: /metrics
+
+  - job_name: "carequeue-queue"
+    static_configs:
+      - targets: ["queue-service:8003"]
+    metrics_path: /metrics
+
+  - job_name: "carequeue-doctor"
+    static_configs:
+      - targets: ["doctor-service:8004"]
+    metrics_path: /metrics
+
+  - job_name: "carequeue-prediction"
+    static_configs:
+      - targets: ["prediction-service:8005"]
+    metrics_path: /metrics
+
+  - job_name: "carequeue-notification"
+    static_configs:
+      - targets: ["notification-service:8006"]
+    metrics_path: /metrics
+
+  - job_name: "carequeue-analytics"
+    static_configs:
+      - targets: ["analytics-service:8007"]
+    metrics_path: /metrics
+
+  # ── Infrastructure ────────────────────────────────────────
+  - job_name: "kong"
+    static_configs:
+      - targets: ["kong:8001"]   # Kong admin API exposes metrics here
+    metrics_path: /metrics
+
+  - job_name: "postgres"
+    static_configs:
+      - targets: ["postgres-exporter:9187"]   # postgres_exporter sidecar
+
+  - job_name: "redis"
+    static_configs:
+      - targets: ["redis-exporter:9121"]      # redis_exporter sidecar
+
+  - job_name: "nginx"
+    static_configs:
+      - targets: ["nginx:9113"]               # nginx-prometheus-exporter
+
+  # ── Kubernetes node metrics (if running in k8s) ───────────
+  - job_name: "kubernetes-nodes"
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)

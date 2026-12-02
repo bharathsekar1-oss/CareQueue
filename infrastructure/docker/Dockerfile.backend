@@ -1,0 +1,66 @@
+# ============================================================
+# CareQueue – Backend Service Dockerfile
+# Multi-stage build; select which service to run via BUILD_ARG
+#   docker build --build-arg SERVICE=auth -t carequeue-auth .
+#   docker build --build-arg SERVICE=queue -t carequeue-queue .
+# ============================================================
+
+# ── Stage 1: dependency resolver ────────────────────────────
+FROM python:3.13-slim AS deps
+
+ARG SERVICE=auth
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /build
+
+# Install OS-level build deps (psycopg2-binary, argon2, etc.)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        libpq-dev \
+        libffi-dev \
+        libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --prefix=/install -r requirements.txt
+
+# ── Stage 2: runtime image ──────────────────────────────────
+FROM python:3.13-slim AS runtime
+
+ARG SERVICE=auth
+ARG PORT=8000
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SERVICE=${SERVICE} \
+    PORT=${PORT}
+
+# Minimal runtime OS deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libpq5 \
+        curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1001 appgroup \
+    && useradd --uid 1001 --gid appgroup --no-create-home --shell /sbin/nologin appuser
+
+# Copy installed packages from deps stage
+COPY --from=deps /install /usr/local
+
+WORKDIR /app
+
+# Copy application source
+COPY --chown=appuser:appgroup . .
+
+USER appuser
+
+EXPOSE ${PORT}
+
+# Health-check: hit the /health endpoint (each service exposes it via app_factory)
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fs http://localhost:${PORT}/health || exit 1
+
+# Entry-point selects the service module by SERVICE build-arg / env-var
+CMD ["sh", "-c", "uvicorn services.${SERVICE}.main:app --host 0.0.0.0 --port ${PORT} --workers 1 --log-level info"]

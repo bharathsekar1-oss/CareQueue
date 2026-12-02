@@ -1,0 +1,201 @@
+
+# ===========================================================
+# CareQueue – Kong API Gateway Declarative Configuration
+# Kong 3.7 – Declarative YAML
+# ===========================================================
+
+_format_version: "3.0"
+_transform: true
+
+services:
+  # Auth Service
+  - name: auth-service
+    url: http://auth-service:8001
+    connect_timeout: 10000
+    write_timeout: 60000
+    read_timeout: 60000
+    tags: [carequeue, auth]
+    routes:
+      - name: auth-routes
+        paths: [/api/v1/auth]
+        strip_path: false
+        preserve_host: true
+        methods: [GET, POST, PUT, DELETE, OPTIONS]
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+      - name: rate-limiting
+        config:
+          minute: 30
+          policy: local
+          error_code: 429
+          error_message: "Rate limit exceeded. Please slow down."
+      - name: correlation-id
+        config:
+          header_name: X-Correlation-ID
+          generator: uuid
+          echo_downstream: true
+      - name: file-log
+        config:
+          path: /dev/stdout
+          reopen: false
+
+  # Patient Service
+  - name: patient-service
+    url: http://patient-service:8002
+    connect_timeout: 10000
+    write_timeout: 60000
+    read_timeout: 60000
+    tags: [carequeue, patient]
+    routes:
+      - name: patient-routes
+        paths: [/api/v1/patients]
+        strip_path: false
+        preserve_host: true
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 2
+      - name: rate-limiting
+        config:
+          minute: 60
+          policy: local
+          error_code: 429
+
+  # Queue Management Service
+  - name: queue-service
+    url: http://queue-service:8003
+    connect_timeout: 10000
+    write_timeout: 120000
+    read_timeout: 120000
+    tags: [carequeue, queue]
+    routes:
+      - name: queue-routes
+        paths: [/api/v1/queues]
+        strip_path: false
+        preserve_host: true
+      - name: queue-ws-routes
+        paths: [/api/v1/ws/queues]
+        strip_path: false
+        preserve_host: true
+        protocols: [http, https]
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+      - name: rate-limiting
+        config:
+          minute: 120
+          policy: local
+          error_code: 429
+
+  # Doctor & Department Service
+  - name: doctor-service
+    url: http://doctor-service:8004
+    connect_timeout: 10000
+    write_timeout: 60000
+    read_timeout: 60000
+    tags: [carequeue, doctor]
+    routes:
+      - name: doctor-routes
+        paths: [/api/v1/hospitals, /api/v1/departments, /api/v1/doctors]
+        strip_path: false
+        preserve_host: true
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 2
+      - name: rate-limiting
+        config:
+          minute: 60
+          policy: local
+          error_code: 429
+
+  # Waiting-Time Prediction Service
+  - name: prediction-service
+    url: http://prediction-service:8005
+    connect_timeout: 5000
+    write_timeout: 30000
+    read_timeout: 30000
+    tags: [carequeue, prediction]
+    routes:
+      - name: prediction-routes
+        paths: [/api/v1/predictions]
+        strip_path: false
+        preserve_host: true
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+      - name: rate-limiting
+        config:
+          minute: 180
+          policy: local
+          error_code: 429
+
+  # Notification Service
+  - name: notification-service
+    url: http://notification-service:8006
+    connect_timeout: 10000
+    write_timeout: 30000
+    read_timeout: 30000
+    tags: [carequeue, notification]
+    routes:
+      - name: notification-routes
+        paths: [/api/v1/notifications]
+        strip_path: false
+        preserve_host: true
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+      - name: rate-limiting
+        config:
+          minute: 60
+          policy: local
+          error_code: 429
+
+  # Analytics Service
+  - name: analytics-service
+    url: http://analytics-service:8007
+    connect_timeout: 10000
+    write_timeout: 60000
+    read_timeout: 60000
+    tags: [carequeue, analytics]
+    routes:
+      - name: analytics-routes
+        paths: [/api/v1/analytics]
+        strip_path: false
+        preserve_host: true
+    plugins:
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+      - name: rate-limiting
+        config:
+          minute: 30
+          policy: local
+          error_code: 429
+
+# Global plugins
+plugins:
+  - name: correlation-id
+    config:
+      header_name: X-Correlation-ID
+      generator: uuid
+      echo_downstream: true
+
+  - name: response-ratelimiting
+    config:
+      limits:
+        global:
+          minute: 500
+      policy: local
+
+# Internal service consumers
+consumers:
+  - username: internal-queue-service
+    tags: [internal]
+  - username: internal-prediction-service
+    tags: [internal]
